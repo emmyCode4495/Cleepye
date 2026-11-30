@@ -279,7 +279,13 @@ def _progress(job_id: str, stage: str, pct: float, message: str) -> None:
 
 
 def _progress_unlocked(job_id: str, stage: str, pct: float, message: str) -> None:
-    update_job_progress(job_id, stage=stage, progress=pct, message=message, status="running")
+    # The final "done" tick must not touch status: save_job_result() already
+    # marked the job "completed", and resetting it to "running" made the
+    # frontend poll forever.
+    update_job_progress(
+        job_id, stage=stage, progress=pct, message=message,
+        status=None if stage == "done" else "running",
+    )
     logger.info(f"[{job_id}] {stage} {pct:.0f}% — {message}")
 
 

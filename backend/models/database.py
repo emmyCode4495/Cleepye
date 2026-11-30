@@ -122,6 +122,9 @@ def get_session() -> Session:
     return _SessionLocal()
 
 
+TERMINAL_STATUSES = ("completed", "failed", "cancelled")
+
+
 def create_job(job_id: str, source_type: str, source: str, caption_style: str) -> None:
     session = get_session()
     try:
@@ -153,6 +156,11 @@ def update_job_progress(
     try:
         job = session.get(Job, job_id)
         if not job:
+            return
+        # Never let a late progress tick pull a finished job back to "running"
+        # (this was why the UI kept counting forever after a successful mine,
+        # and it also un-cancelled cancelled jobs).
+        if job.status in TERMINAL_STATUSES:
             return
         if stage is not None:
             job.stage = stage

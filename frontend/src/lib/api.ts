@@ -201,7 +201,9 @@ async function waitForJob(jobId: string, hooks: MineHooks): Promise<MineResponse
     const message = job.message ?? "Working…";
     hooks.onProgress?.({ progress, stage, message, status: job.status });
 
-    if (job.status === "completed") {
+    // Fallback: engine reports finished (stage "done" at 100%) even if status lagged.
+    const finished = job.status === "completed" || (stage === "done" && progress >= 100 && job.status !== "failed");
+    if (finished) {
       return {
         job_id: jobId,
         status: "completed",
@@ -210,6 +212,9 @@ async function waitForJob(jobId: string, hooks: MineHooks): Promise<MineResponse
     }
     if (job.status === "failed") {
       throw new ApiError(job.error || message || "Mining failed");
+    }
+    if (job.status === "cancelled") {
+      throw new DOMException("Aborted", "AbortError");
     }
     await sleep(1500, hooks.signal);
   }
